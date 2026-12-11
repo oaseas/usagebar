@@ -27,3 +27,11 @@ import Testing
 @Test func claudeMonitoringIsDisabled() async {
     await #expect(throws: (any Error).self) { try await ClaudeUsageProvider().fetchUsage() }
 }
+
+@Test func weeklyCountdownSwitchesAt24Hours() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let reset = now.addingTimeInterval(86_400)
+    #expect(GaugeLayout.weeklyCountdownText(reset: reset, now: now) == "1d · " + reset.formatted(.dateTime.month(.abbreviated).day()))
+    #expect(GaugeLayout.weeklyCountdownText(reset: reset, now: now.addingTimeInterval(0.25)) == "23:59:59")
+    #expect(GaugeLayout.weeklyCountdownText(reset: reset, now: reset.addingTimeInterval(1)) == "00:00:00")
+}

@@ -148,7 +148,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let forced = snapshot?.effectiveWindow(requested: .fiveHour) == .weekly
         let selected = layout.fitted(width: gaugeWidth)
         let effective: GaugeLayout = forced ? .weekly : selected
-        updateCountdownTimer(active: effective == .countdown && snapshot?.fiveHour.resetsAt != nil)
+        let now = Date()
+        let countdownWindow: UsageWindow? = effective == .weekly ? .weekly : effective == .countdown ? .fiveHour : nil
+        let reset = countdownWindow.flatMap { snapshot?[$0].resetsAt }
+        let remaining = reset?.timeIntervalSince(now) ?? 0
+        updateCountdownTimer(active: remaining > 0 && remaining < GaugeLayout.secondsPerDay)
+        let countdownText: String? = switch countdownWindow {
+        case .weekly: reset.map { GaugeLayout.weeklyCountdownText(reset: $0, now: now) }
+        case .fiveHour: GaugeLayout.countdownText(reset: reset, now: now)
+        case nil: nil
+        }
         let image = NSImage(size: NSSize(width: CGFloat(gaugeWidth), height: 22))
         image.lockFocus()
         button.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -162,13 +171,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             func text(_ value: String, x: CGFloat, color: NSColor? = nil, font: NSFont? = nil) {
                 (value as NSString).draw(at: NSPoint(x: x, y: 5), withAttributes: [.font: font ?? NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium), .foregroundColor: color ?? ink])
             }
-            @MainActor func gauge(_ window: UsageWindow, x: CGFloat, width: CGFloat) {
+            @MainActor func gauge(_ window: UsageWindow, x: CGFloat, width: CGFloat, compact: Bool = false) {
                 let fraction = snapshot?[window].fraction(showUsed: showUsed)
                 let percent = fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "N/A"
                 let percentWidth = (percent as NSString).size(withAttributes: [.font: font]).width
-                text(window.label + (showUsed ? " U" : " R"), x: x)
+                text(window.label + (compact ? "" : showUsed ? " U" : " R"), x: x)
                 text(percent, x: x + width - percentWidth)
-                let bar = NSRect(x: x + 38, y: 7, width: max(8, width - 44 - percentWidth), height: 8)
+                let barWidth = width - 44 - percentWidth
+                guard barWidth >= 8 else { return }
+                let bar = NSRect(x: x + 38, y: 7, width: barWidth, height: 8)
                 color(window).withAlphaComponent(0.22).setFill()
                 NSBezierPath(roundedRect: bar, xRadius: 4, yRadius: 4).fill()
                 if let fraction, fraction > 0 {
@@ -177,24 +188,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     NSBezierPath(roundedRect: fill, xRadius: min(4, fill.width / 2), yRadius: 4).fill()
                 }
             }
-            ink.withAlphaComponent(0.4).setStroke()
-            NSBezierPath(roundedRect: NSRect(x: 5, y: 5, width: 13, height: 12), xRadius: 3, yRadius: 3).stroke()
-            text(service == .chatGPT ? "G" : "C", x: 8, font: NSFont.systemFont(ofSize: 8, weight: .semibold))
             let width = CGFloat(gaugeWidth)
+            let compactWeekly = effective == .weekly && gaugeWidth == 120 && countdownText != nil
+            if !compactWeekly {
+                ink.withAlphaComponent(0.4).setStroke()
+                NSBezierPath(roundedRect: NSRect(x: 5, y: 5, width: 13, height: 12), xRadius: 3, yRadius: 3).stroke()
+                text("G", x: 8, font: NSFont.systemFont(ofSize: 8, weight: .semibold))
+            }
             switch effective {
-            case .fiveHour, .weekly:
-                gauge(effective == .weekly ? .weekly : .fiveHour, x: 23, width: width - 30)
+            case .fiveHour:
+                gauge(.fiveHour, x: 23, width: width - 30)
             case .both:
                 let half = (width - 46) / 2
                 gauge(.fiveHour, x: 23, width: half)
                 gauge(.weekly, x: 39 + half, width: half)
-            case .countdown:
-                let digits = GaugeLayout.countdownText(reset: snapshot?.fiveHour.resetsAt)
-                let timerFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-                let timerText = "↻ " + digits
-                let timerWidth = (timerText as NSString).size(withAttributes: [.font: timerFont]).width
-                gauge(.fiveHour, x: 23, width: width - timerWidth - 46)
-                text(timerText, x: width - timerWidth - 7, color: color(.fiveHour), font: timerFont)
+            case .weekly, .countdown:
+                let window: UsageWindow = effective == .weekly ? .weekly : .fiveHour
+                if let countdownText {
+                    let timerFont = NSFont.monospacedDigitSystemFont(ofSize: compactWeekly ? 9 : 11, weight: .medium)
+                    let timerText = compactWeekly ? countdownText : "↻ " + countdownText
+                    let timerWidth = (timerText as NSString).size(withAttributes: [.font: timerFont]).width
+                    let timerX = width - timerWidth - 7
+                    let start: CGFloat = compactWeekly ? 5 : 23
+                    gauge(window, x: start, width: timerX - start - (compactWeekly ? 5 : 16), compact: compactWeekly)
+                    text(timerText, x: timerX, color: color(window), font: timerFont)
+                } else {
+                    gauge(window, x: 23, width: width - 30)
+                }
             }
             if errorMessage != nil || snapshot?.isStale == true {
                 ink.setFill()
@@ -211,10 +231,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return "\(w.label): \(percent) \(mode)"
         }
         var detail = effective == .both ? reading(.fiveHour) + "; " + reading(.weekly) : reading(effective == .weekly ? .weekly : .fiveHour)
-        if effective == .countdown {
-            detail += "; 5-hour reset countdown " + GaugeLayout.countdownText(reset: snapshot?.fiveHour.resetsAt)
-            if let reset = snapshot?.fiveHour.resetsAt, reset <= Date() { detail += ". Reset due; awaiting a provider update." }
-            if snapshot?.fiveHour.resetsAt == nil { detail += ". Reset time unavailable." }
+        if let countdownWindow {
+            if let reset, let countdownText {
+                detail += ". \(countdownWindow.label) resets \(reset.formatted(date: .abbreviated, time: .shortened)) (\(countdownText))."
+                if remaining <= 0 { detail += " Reset due; awaiting a provider update." }
+            } else {
+                detail += ". Reset time unavailable."
+            }
         }
         detail += ". " + (snapshot?.source ?? "Waiting for data")
         button.toolTip = detail + (forced ? ". Weekly limit exhausted." : "") + (errorMessage.map { ". Refresh failed: \($0)" } ?? "") + ". Left-click cycles views; right-click opens settings."
