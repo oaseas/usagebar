@@ -24,7 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let defaults = UserDefaults.standard
     private let widths = [120, 180, 260, 320, 400]
     private let intervals = [1, 5, 10, 30, 60, 300, 900]
-    private var gaugeWidth: Int = 260
+    // Start compact on a fresh install so the menu can be reached on smaller displays.
+    // Existing users' saved widths are restored during launch.
+    private var gaugeWidth: Int = 120
     private var refreshInterval: Int = 5
     private var showUsed = false
 
