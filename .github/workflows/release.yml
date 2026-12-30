@@ -73,7 +73,7 @@ jobs:
       - name: Build Universal app
         env:
           USAGEBAR_VERSION: ${{ steps.version.outputs.version }}
-          USAGEBAR_BUILD: 8
+          USAGEBAR_BUILD: 9
           USAGEBAR_SIGN_IDENTITY: ${{ steps.signing.outputs.developer_id == 'true' && secrets.MACOS_SIGN_IDENTITY || '-' }}
         run: ./scripts/build-release.sh
 
@@ -104,6 +104,12 @@ jobs:
           rm -f "dist/UsageBar-${VERSION}-macos-universal.zip"
           ditto -c -k --sequesterRsrc --keepParent dist/UsageBar.app "dist/UsageBar-${VERSION}-macos-universal.zip"
           spctl --assess --type execute --verbose=4 dist/UsageBar.app
+
+      - name: Verify the final release ZIP
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: bash scripts/verify-release-archive.sh "dist/UsageBar-${VERSION}-macos-universal.zip" "$VERSION" 9
 
       - name: Create checksum and release notes
         env:
