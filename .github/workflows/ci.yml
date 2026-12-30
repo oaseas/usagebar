@@ -46,9 +46,11 @@ jobs:
           codesign --verify --deep --strict --verbose=2 dist/UsageBar.app
           test -f dist/UsageBar.app/Contents/Resources/AppIcon.icns
           test -f dist/UsageBar.app/Contents/Resources/UsageBarLogo.png
-          for ZIP in dist/UsageBar-*-macos-universal.zip; do
-            shasum -a 256 "$ZIP" > "$ZIP.sha256"
-          done
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/UsageBar.app/Contents/Info.plist)"
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' dist/UsageBar.app/Contents/Info.plist)"
+          ZIP="dist/UsageBar-${VERSION}-macos-universal.zip"
+          bash scripts/verify-release-archive.sh "$ZIP" "$VERSION" "$BUILD"
+          shasum -a 256 "$ZIP" > "$ZIP.sha256"
 
       - name: Upload Universal release candidate
         uses: actions/upload-artifact@v4

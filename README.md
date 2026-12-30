@@ -114,7 +114,7 @@ Claude selection and background cache reads are disabled in this release.
 - 5-hour and weekly views
 - Left-click to switch usage windows
 - Remaining or used percentage display
-- 120, 180, 260, 320, and 400 point gauge widths
+- 120, 180, 260, 320, and 400 point gauge widths (new installations start at 120 pt; saved widths are preserved)
 - Monochrome, blue, or capacity-based color styles
 - Configurable display refresh interval
 - Working Launch at login support through macOS Service Management
@@ -232,7 +232,7 @@ See [PRIVACY.md](PRIVACY.md) for the full explanation.
 - Claude reset times are unavailable from that cache.
 - Claude histories containing multiple organization IDs are treated as ambiguous instead of guessing which account to show.
 - Launch at login uses macOS Service Management and still depends on user approval where macOS requires it.
-- Menu bar placement is controlled by macOS. A very wide gauge may be hidden by long app menus or a display notch.
+- Menu bar placement is controlled by macOS. A wide gauge may be hidden by long app menus or a display notch. New installations start at 120 pt to reduce this risk; the Gauge width menu still offers all five sizes.
 
 ## Building from source
 
