@@ -12,14 +12,61 @@ It currently supports ChatGPT/Codex. Claude monitoring is disabled until a suppo
 
 ## Download
 
-Get the latest build from [GitHub Releases](https://github.com/oaseas/usagebar/releases/latest).
+Always start from [the latest stable GitHub release](https://github.com/oaseas/usagebar/releases/latest), not a ZIP downloaded for another Mac or an older release tag.
 
 Installation is intentionally simple:
 
-1. Download the Universal macOS ZIP.
+1. Download the Universal macOS ZIP from the latest release page.
 2. Unzip it.
 3. Move `UsageBar.app` to your Applications folder.
 4. Open UsageBar.
+
+### Terminal installation (new installations)
+
+This command resolves the latest stable release at run time, downloads the Universal ZIP and published SHA-256 checksum, verifies the archive and app signature, and installs it without overwriting an existing copy. No Homebrew or Xcode is required.
+
+```sh
+(
+  set -e
+  if [ -e /Applications/UsageBar.app ]; then
+    echo 'UsageBar is already installed. Use Check for Updates in its menu.' >&2
+    exit 1
+  fi
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  release=$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+    https://github.com/oaseas/usagebar/releases/latest)
+  printf '%s\n' "$release" | grep -Eq '^https://github\.com/oaseas/usagebar/releases/tag/v[0-9]+\.[0-9]+\.[0-9]+$'
+  tag=${release##*/}
+  version=${tag#v}
+  zip="UsageBar-${version}-macos-universal.zip"
+  base="https://github.com/oaseas/usagebar/releases/download/$tag"
+  curl -fL --progress-bar "$base/$zip" -o "$tmp/$zip"
+  curl -fsSL "$base/$zip.sha256" -o "$tmp/$zip.sha256"
+  hash=$(awk 'NR == 1 {print $1}' "$tmp/$zip.sha256")
+  printf '%s\n' "$hash" | grep -Eq '^[[:xdigit:]]{64}$'
+  printf '%s  %s\n' "$hash" "$tmp/$zip" | shasum -a 256 -c
+  ditto -x -k "$tmp/$zip" "$tmp"
+  app="$tmp/UsageBar.app"
+  codesign --verify --deep --strict "$app"
+  test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = 'io.github.oaseas.usagebar'
+  test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version"
+  mv "$app" /Applications/
+  open /Applications/UsageBar.app
+)
+```
+
+A checksum and ad-hoc signature verify archive integrity, not independent publisher identity; refer to the release's signing status below.
+
+### Updating an existing installation
+
+Right-click UsageBar and choose **Check for Updates…**, then **Install and Restart** when a newer stable version is available. To update automatically, enable **Automatically Install Updates**. If using an older build without an updater, quit UsageBar, download the latest Universal ZIP from the link above, and replace the app in Applications. Existing preferences are retained.
+
+To confirm the installed release, choose **About** in the UsageBar menu, or run:
+
+```sh
+/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' /Applications/UsageBar.app/Contents/Info.plist
+```
 
 The Universal build supports Intel and Apple Silicon Macs and targets macOS 13 or later.
 
