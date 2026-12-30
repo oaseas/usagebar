@@ -14,6 +14,8 @@ It currently supports ChatGPT/Codex. Claude monitoring is disabled until a suppo
 
 Always start from [the latest stable GitHub release](https://github.com/oaseas/usagebar/releases/latest), not a ZIP downloaded for another Mac or an older release tag.
 
+**Version check:** A reported v0.4.3 download verified against its published checksum but contained a bundle reporting v0.4.0. If you installed that archive, do not assume it includes the v0.4.3 features. Use the installed-version check below, and install a newer verified stable release when available. The Terminal installer rejects mismatched archive and bundle versions.
+
 Installation is intentionally simple:
 
 1. Download the Universal macOS ZIP from the latest release page.
